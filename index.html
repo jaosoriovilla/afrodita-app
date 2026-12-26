@@ -90,6 +90,12 @@
   #cover .cauthor{font-family:var(--serif);font-size:14px;color:var(--ink-dim);margin-bottom:26px;letter-spacing:.04em}
   #cover .enter{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.06em;color:#1a120a;background:linear-gradient(180deg,var(--gold),var(--gold-deep));border:none;border-radius:999px;padding:15px 34px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)}
   #cover .enter svg{width:16px;height:16px;fill:#1a120a}
+
+  #sound{position:fixed;right:14px;top:calc(env(safe-area-inset-top,0) + 16px);z-index:9;
+    width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.2);
+    color:#fff;display:none;place-items:center;cursor:pointer}
+  #sound.show{display:grid}
+  #sound svg{width:21px;height:21px}
 </style>
 </head>
 <body>
@@ -106,6 +112,7 @@
 </div>
 
 <div id="feed" aria-label="Episodios"></div>
+<button id="sound" aria-label="Sonido"></button>
 <div id="drawer"><div class="sheet"><div class="grab"></div><h3>CAPÍTULOS</h3><div id="eplist"></div></div></div>
 
 <script>
@@ -145,12 +152,15 @@ const IC = {
   save:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4V3z"/></svg>',
   share:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.3M8.2 13.2l7.6 4.3"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+  volOn:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a4 4 0 010 7M18.5 6a7 7 0 010 12"/></svg>',
+  volOff:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>',
 };
 
 const feed = document.getElementById('feed');
+let soundOn = false; // arranca en silencio (los navegadores exigen autoplay mudo); se activa al tocar Comenzar
 
 function embedUrl(id){
-  return `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${id}?autoplay=true&loop=true&muted=true&preload=true&responsive=true`;
+  return `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${id}?autoplay=true&loop=true&muted=${!soundOn}&preload=true&responsive=true`;
 }
 function hlsUrl(id){ return `https://${CDN_HOST}/${id}/playlist.m3u8`; }
 function usesHls(){ return !!CDN_HOST; }
@@ -203,7 +213,7 @@ function mountVideo(card){
   if(media.dataset.mounted)return;media.dataset.mounted='1';
   if(usesHls()){
     const v=document.createElement('video');
-    v.playsInline=true;v.muted=true;v.loop=true;v.setAttribute('webkit-playsinline','');
+    v.playsInline=true;v.muted=!soundOn;v.loop=true;v.setAttribute('webkit-playsinline','');
     media.appendChild(v);
     const url=hlsUrl(ep.video);
     const go=()=>{ if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;}
@@ -241,11 +251,21 @@ function closeDrawer(){drawer.classList.remove('open');}
 drawer.addEventListener('click',e=>{if(e.target===drawer)closeDrawer();});
 function currentIndex(){let idx=0,min=Infinity;[...feed.children].forEach((c,i)=>{const d=Math.abs(c.getBoundingClientRect().top);if(d<min){min=d;idx=i;}});return idx;}
 
+/* sonido */
+const soundBtn=document.getElementById('sound');
+function renderSound(){soundBtn.innerHTML=soundOn?IC.volOn:IC.volOff;}
+function activeCard(){return feed.children[currentIndex()];}
+function remount(card){if(!card)return;unmountVideo(card);mountVideo(card);}
+soundBtn.addEventListener('click',()=>{soundOn=!soundOn;renderSound();remount(activeCard());});
+
 /* cover */
 const cover=document.getElementById('cover');
 document.getElementById('enterBtn').addEventListener('click',()=>{
+  soundOn=true;renderSound();
   cover.classList.add('hidden');
-  const first=feed.children[0];if(first)mountVideo(first);
+  soundBtn.classList.add('show');
+  const first=feed.children[0];
+  if(first)remount(first); // vuelve a montar con sonido, dentro del gesto del usuario
   setTimeout(()=>{cover.style.display='none';},700);
 });
 </script>
