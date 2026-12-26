@@ -52,6 +52,11 @@
   .caption h2{font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.05;margin-bottom:8px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
   .caption p{font-size:14.5px;line-height:1.45;color:var(--ink-dim);max-width:34ch;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 
+  /* al reproducir, los textos se desvanecen; al pausar, vuelven */
+  .caption,.scrim,.topbar,.hint{transition:opacity .5s ease}
+  .card.playing .caption,.card.playing .scrim,.card.playing .topbar{opacity:0}
+  .card.playing .hint{display:none}
+
   .rail{position:absolute;right:10px;bottom:34px;z-index:8;display:flex;flex-direction:column;align-items:center;gap:22px}
   .rail button{background:none;border:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
   .rail svg{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
@@ -207,6 +212,40 @@ feed.addEventListener('click',e=>{
   if(act==='list')openDrawer();
 });
 
+/* oculta título y gancho mientras el video se reproduce */
+const AUTOPLAY_READ_MS = 2500; // si el video arranca solo, deja leer los textos este tiempo
+function setPlaying(card,on,delay){
+  clearTimeout(card._t);
+  card._t=setTimeout(()=>card.classList.toggle('playing',on),delay||0);
+}
+function onPlay(card){
+  const auto=Date.now()-(card._ready||0)<1500; // arrancó solo, sin que nadie tocara play
+  setPlaying(card,true,auto?AUTOPLAY_READ_MS:0);
+}
+function onPause(card){ setPlaying(card,false,300); } // la espera evita parpadeos al repetir o adelantar
+
+/* el reproductor de Bunny avisa play/pausa con el protocolo player.js */
+window.addEventListener('message',e=>{
+  let d=e.data;
+  if(typeof d==='string'){try{d=JSON.parse(d);}catch(_){return;}}
+  if(!d||d.context!=='player.js')return;
+  const f=[...feed.querySelectorAll('.media iframe')].find(x=>x.contentWindow===e.source);
+  if(!f)return;
+  const card=f.closest('.card');
+  if(d.event==='ready'){
+    if(f.dataset.ready)return;
+    f.dataset.ready='1';card._ready=Date.now();card._known=false;
+    ['play','pause','ended','timeupdate'].forEach(ev=>f.contentWindow.postMessage(JSON.stringify(
+      {context:'player.js',version:'0.0.11',method:'addEventListener',value:ev,listener:'afrodita-'+ev}),'*'));
+  }
+  else if(d.event==='play'){card._known=true;onPlay(card);}
+  else if(d.event==='pause'||d.event==='ended'){card._known=true;onPause(card);}
+  else if(d.event==='timeupdate'&&!card._known){ // arrancó solo antes de que pudiéramos escuchar el 'play'
+    let v=d.value;if(typeof v==='string'){try{v=JSON.parse(v);}catch(_){}}
+    if(v&&v.seconds>0){card._known=true;setPlaying(card,true,AUTOPLAY_READ_MS);}
+  }
+});
+
 /* play only the active card */
 function mountVideo(card){
   const ep=EPISODES[card.dataset.index];if(!ep.video)return;
@@ -215,6 +254,7 @@ function mountVideo(card){
   if(usesHls()){
     const v=document.createElement('video');
     v.playsInline=true;v.muted=!soundOn;v.loop=true;v.setAttribute('webkit-playsinline','');
+    v.addEventListener('play',()=>onPlay(card));v.addEventListener('pause',()=>onPause(card));card._ready=Date.now();
     media.appendChild(v);
     const url=hlsUrl(ep.video);
     const go=()=>{ if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;}
@@ -231,6 +271,7 @@ function unmountVideo(card){
   const media=card.querySelector('.media');if(!media.dataset.mounted)return;
   media.querySelectorAll('iframe,video').forEach(n=>n.remove());
   delete media.dataset.mounted;
+  clearTimeout(card._t);card.classList.remove('playing');
 }
 
 const io=new IntersectionObserver(es=>{es.forEach(en=>{
