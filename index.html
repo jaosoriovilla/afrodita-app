@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#120d0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Afrodita</title>
+<style>
+  :root{
+    --bg:#120d0a;--ink:#f3e9d8;--ink-dim:rgba(243,233,216,.64);
+    --gold:#d9b45a;--gold-deep:#b98f34;--terra:#b5563a;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);overflow:hidden}
+  body{position:fixed;inset:0}
+
+  #feed{height:100%;width:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #feed::-webkit-scrollbar{display:none}
+  .card{position:relative;height:100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;display:flex;align-items:flex-end;background:#000}
+
+  .media{position:absolute;inset:0;overflow:hidden;background:#000}
+  .media iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .media video{width:100%;height:100%;object-fit:cover;background:#000}
+
+  .art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  .art::before{content:"";position:absolute;inset:-20%;
+    background:radial-gradient(60% 50% at 50% 32%,var(--h1),transparent 70%),
+               radial-gradient(72% 62% at 72% 92%,var(--h2),transparent 75%),
+               linear-gradient(160deg,#0d0906,#1a120c 58%,#0d0906);
+    animation:drift 20s ease-in-out infinite alternate}
+  @keyframes drift{from{transform:scale(1.06) translate(-2%,-1%)}to{transform:scale(1.16) translate(2%,2%)}}
+  .art .glyph{position:relative;text-align:center}
+  .art .roman{font-family:var(--serif);font-size:clamp(70px,24vw,150px);line-height:.8;color:transparent;-webkit-text-stroke:1.5px rgba(217,180,90,.6);filter:drop-shadow(0 4px 30px rgba(0,0,0,.6))}
+  .art .emblem{font-size:clamp(30px,11vw,60px);margin-top:16px;opacity:.85}
+  .art .loading{margin-top:18px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-dim)}
+
+  .scrim{position:absolute;inset:0;pointer-events:none;z-index:4;
+    background:linear-gradient(to top,rgba(0,0,0,.72) 0%,rgba(0,0,0,.18) 34%,rgba(0,0,0,0) 56%),
+               linear-gradient(to bottom,rgba(0,0,0,.4) 0%,rgba(0,0,0,0) 20%)}
+
+  .topbar{position:absolute;top:0;left:0;right:0;z-index:7;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0) + 16px) 18px 0;pointer-events:none}
+  .brand{display:flex;align-items:center;gap:9px;font-family:var(--serif)}
+  .brand .mark{width:26px;height:26px;border:1.5px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--gold)}
+  .brand b{font-weight:600;font-size:16px;letter-spacing:.18em;text-transform:uppercase}
+
+  .caption{position:relative;z-index:6;padding:0 74px 34px 20px;max-width:100%;pointer-events:none}
+  .caption .kicker{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+  .caption h2{font-family:var(--serif);font-weight:600;font-size:28px;line-height:1.05;margin-bottom:8px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+  .caption p{font-size:14.5px;line-height:1.45;color:var(--ink-dim);max-width:34ch;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+
+  .rail{position:absolute;right:10px;bottom:34px;z-index:8;display:flex;flex-direction:column;align-items:center;gap:22px}
+  .rail button{background:none;border:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer}
+  .rail svg{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+  .rail .lbl{font-size:11px;color:rgba(255,255,255,.92);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .rail button.on svg{fill:var(--gold);stroke:var(--gold)}
+  .rail button.on .lbl{color:var(--gold)}
+
+  .hint{position:absolute;left:0;right:0;bottom:130px;z-index:6;text-align:center;color:var(--ink-dim);font-size:12px;letter-spacing:.2em;text-transform:uppercase;animation:bob 1.8s ease-in-out infinite;pointer-events:none}
+  @keyframes bob{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-8px);opacity:1}}
+
+  #drawer{position:fixed;inset:0;z-index:20;background:rgba(8,5,3,.74);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .25s;display:flex;flex-direction:column;justify-content:flex-end}
+  #drawer.open{opacity:1;pointer-events:auto}
+  .sheet{background:#19110b;border-top-left-radius:20px;border-top-right-radius:20px;max-height:72%;overflow-y:auto;padding:10px 0 calc(env(safe-area-inset-bottom,0) + 16px);transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  #drawer.open .sheet{transform:translateY(0)}
+  .sheet .grab{width:42px;height:4px;background:rgba(255,255,255,.25);border-radius:4px;margin:10px auto 6px}
+  .sheet h3{font-family:var(--serif);text-align:center;font-size:18px;letter-spacing:.14em;margin:6px 0 14px;color:var(--gold)}
+  .ep{display:flex;align-items:center;gap:14px;padding:12px 20px;cursor:pointer}
+  .ep:active{background:rgba(255,255,255,.05)}
+  .ep .num{font-family:var(--serif);font-size:15px;color:var(--gold);width:72px;text-align:left;flex:none;letter-spacing:.08em;text-transform:uppercase}
+  .ep .meta b{display:block;font-size:15px;font-weight:600}
+  .ep .meta span{font-size:12.5px;color:var(--ink-dim)}
+  .ep.active{background:rgba(217,180,90,.09)}
+
+  /* ---------- COVER ---------- */
+  #cover{position:fixed;inset:0;z-index:15;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;transition:opacity .6s ease;background:linear-gradient(160deg,#1a120c,#2a1a10 55%,#0d0906)}
+  #cover.hidden{opacity:0;pointer-events:none}
+  #cover .posterimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:kenburns 16s ease-out forwards}
+  #cover .ctitle{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:0 24px}
+  #cover.noimg .ctitle{display:flex}
+  #cover .ctitle b{font-family:var(--serif);font-weight:600;font-size:clamp(46px,16vw,96px);letter-spacing:.03em;color:var(--ink);line-height:.95}
+  #cover .ctitle span{font-family:var(--serif);font-size:clamp(15px,5vw,24px);letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
+  @keyframes kenburns{from{transform:scale(1.08)}to{transform:scale(1)}}
+  #cover .cscrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(8,5,3,.92) 0%,rgba(8,5,3,.4) 32%,rgba(8,5,3,0) 55%)}
+  #cover .cbody{position:relative;z-index:2;text-align:center;padding:0 28px calc(env(safe-area-inset-bottom,0) + 48px)}
+  #cover .ckicker{font-size:11.5px;letter-spacing:.34em;text-transform:uppercase;color:var(--gold);margin-bottom:10px}
+  #cover .cauthor{font-family:var(--serif);font-size:14px;color:var(--ink-dim);margin-bottom:26px;letter-spacing:.04em}
+  #cover .enter{display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.06em;color:#1a120a;background:linear-gradient(180deg,var(--gold),var(--gold-deep));border:none;border-radius:999px;padding:15px 34px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  #cover .enter svg{width:16px;height:16px;fill:#1a120a}
+</style>
+</head>
+<body>
+
+<div id="cover">
+  <img class="posterimg" src="cover.jpg" alt="" onerror="document.getElementById('cover').classList.add('noimg')">
+  <div class="ctitle"><b>Afrodita</b><span>El Regreso</span></div>
+  <div class="cscrim"></div>
+  <div class="cbody">
+    <div class="ckicker">Miniserie · Capítulo a capítulo</div>
+    <div class="cauthor">Basada en la novela de Alberto Osorio Herrera</div>
+    <button class="enter" id="enterBtn"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg> Comenzar</button>
+  </div>
+</div>
+
+<div id="feed" aria-label="Episodios"></div>
+<div id="drawer"><div class="sheet"><div class="grab"></div><h3>CAPÍTULOS</h3><div id="eplist"></div></div></div>
+
+<script>
+/* ============================================================
+   AFRODITA — configuración de la app
+   ------------------------------------------------------------
+   LIBRARY_ID : el id de tu librería de Bunny Stream.
+   CDN_HOST   : (opcional) el "CDN Hostname" de la librería,
+                algo como "vz-xxxxxxxx.b-cdn.net". Si lo pones,
+                la app usa reproducción HLS directa a PANTALLA
+                COMPLETA (sin bordes negros). Si lo dejas vacío,
+                usa el reproductor embebido de Bunny.
+
+   CADA ESPACIO = un objeto en EPISODES:
+     section : grupo al que pertenece (ej. "Introducción", "Capítulo I")
+     title   : el NOMBRE que le pones a ese espacio
+     hook    : frase corta debajo del título (opcional, deja "" si no)
+     video   : el id del video en Bunny. Lo sacas de la URL:
+               player.mediadelivery.net/play/854289/AQUÍ-VA-EL-ID
+
+   Para AGREGAR un video nuevo: súbelo a Bunny, copia su id y
+   añade una línea más abajo con su nombre. Nada más.
+   ============================================================ */
+const LIBRARY_ID = "854289";
+const CDN_HOST   = ""; // ej: "vz-xxxxxxxx.b-cdn.net"  (déjalo vacío por ahora)
+
+const EPISODES = [
+  { section:"Introducción", title:"El relato", hook:"A la luz de una lámpara, una mano se atreve a escribir lo que nadie contó.", video:"1729e8b3-7574-437e-a059-86fcfc1d6f77", h1:"#4a2f1a", h2:"#6a4a20", emblem:"🐚" },
+  { section:"Introducción", title:"La Toscana", hook:"En el Renacimiento, entre murallas y niebla, el mundo espera el regreso de la diosa.", video:"e257d888-92b5-4202-801b-8cac8d5943da", h1:"#3a4a22", h2:"#5a4a20", emblem:"🍇" },
+  // Ejemplos de próximos espacios (sin video aún): se ven como portada hasta que les pongas su id
+  // { section:"Capítulo I", title:"El descenso", hook:"Afrodita deja el Olimpo para habitar la carne.", video:"", h1:"#4a2030", h2:"#6a3a28", emblem:"⚜" },
+];
+
+const IC = {
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 21s-7.5-4.6-10-9.3C.2 8.1 2.3 4.5 6 4.5c2 0 3.3 1.1 4 2.2.7-1.1 2-2.2 4-2.2 3.7 0 5.8 3.6 4 7.2C19.5 16.4 12 21 12 21z"/></svg>',
+  save:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M6 3h12v18l-6-4-6 4V3z"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.3M8.2 13.2l7.6 4.3"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
+};
+
+const feed = document.getElementById('feed');
+
+function embedUrl(id){
+  return `https://iframe.mediadelivery.net/embed/${LIBRARY_ID}/${id}?autoplay=true&loop=true&muted=true&preload=true&responsive=true`;
+}
+function hlsUrl(id){ return `https://${CDN_HOST}/${id}/playlist.m3u8`; }
+function usesHls(){ return !!CDN_HOST; }
+
+EPISODES.forEach((ep,i)=>{
+  const card=document.createElement('section');
+  card.className='card';card.dataset.index=i;
+  card.style.setProperty('--h1',ep.h1||'#3a2a1a');card.style.setProperty('--h2',ep.h2||'#5a4420');
+  const hookHtml = ep.hook ? `<p>${ep.hook}</p>` : '';
+  card.innerHTML=`
+    <div class="media">
+      <div class="art"><div class="glyph">
+        <div class="roman">${(ep.section||'').replace('Capítulo ','') || '♀'}</div>
+        <div class="emblem">${ep.emblem||'♀'}</div>
+        ${ep.video?'<div class="loading">Cargando…</div>':''}
+      </div></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="topbar"><div class="brand"><span class="mark">♀</span><b>Afrodita</b></div></div>
+    <div class="caption">
+      <div class="kicker">${ep.section||''}</div>
+      <h2>${ep.title||''}</h2>
+      ${hookHtml}
+    </div>
+    <div class="rail">
+      <button data-act="like"><span class="i">${IC.heart}</span><span class="lbl">Me&nbsp;gusta</span></button>
+      <button data-act="save"><span class="i">${IC.save}</span><span class="lbl">Guardar</span></button>
+      <button data-act="share"><span class="i">${IC.share}</span><span class="lbl">Compartir</span></button>
+      <button data-act="list"><span class="i">${IC.list}</span><span class="lbl">Capítulos</span></button>
+    </div>
+    ${i===0?'<div class="hint">Desliza ↑</div>':''}
+  `;
+  feed.appendChild(card);
+});
+
+/* rail buttons */
+feed.addEventListener('click',e=>{
+  const btn=e.target.closest('.rail button');if(!btn)return;
+  const act=btn.dataset.act;
+  if(act==='like'||act==='save')btn.classList.toggle('on');
+  if(act==='share'){const ep=EPISODES[btn.closest('.card').dataset.index];
+    if(navigator.share)navigator.share({title:`Afrodita · ${ep.title}`}).catch(()=>{});}
+  if(act==='list')openDrawer();
+});
+
+/* play only the active card */
+function mountVideo(card){
+  const ep=EPISODES[card.dataset.index];if(!ep.video)return;
+  const media=card.querySelector('.media');
+  if(media.dataset.mounted)return;media.dataset.mounted='1';
+  if(usesHls()){
+    const v=document.createElement('video');
+    v.playsInline=true;v.muted=true;v.loop=true;v.setAttribute('webkit-playsinline','');
+    media.appendChild(v);
+    const url=hlsUrl(ep.video);
+    const go=()=>{ if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=url;}
+      else if(window.Hls&&Hls.isSupported()){const h=new Hls();h.loadSource(url);h.attachMedia(v);} v.play().catch(()=>{}); };
+    if(v.canPlayType('application/vnd.apple.mpegurl')||window.Hls){go();}
+    else{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';s.onload=go;s.onerror=go;document.head.appendChild(s);}
+  }else{
+    const f=document.createElement('iframe');
+    f.src=embedUrl(ep.video);f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.loading='eager';
+    media.appendChild(f);
+  }
+}
+function unmountVideo(card){
+  const media=card.querySelector('.media');if(!media.dataset.mounted)return;
+  media.querySelectorAll('iframe,video').forEach(n=>n.remove());
+  delete media.dataset.mounted;
+}
+
+const io=new IntersectionObserver(es=>{es.forEach(en=>{
+  if(en.isIntersecting&&en.intersectionRatio>0.6){mountVideo(en.target);const h=en.target.querySelector('.hint');if(h)h.remove();}
+  else unmountVideo(en.target);
+});},{root:feed,threshold:[0,.6,1]});
+document.querySelectorAll('.card').forEach(c=>io.observe(c));
+
+/* drawer */
+const drawer=document.getElementById('drawer');const eplist=document.getElementById('eplist');
+EPISODES.forEach((ep,i)=>{
+  const row=document.createElement('div');row.className='ep';row.dataset.index=i;
+  row.innerHTML=`<div class="num">${ep.section||''}</div><div class="meta"><b>${ep.title||''}</b>${ep.hook?`<span>${ep.hook}</span>`:''}</div>`;
+  row.addEventListener('click',()=>{feed.children[i].scrollIntoView({behavior:'smooth'});closeDrawer();});
+  eplist.appendChild(row);
+});
+function openDrawer(){const idx=currentIndex();[...eplist.children].forEach((r,i)=>r.classList.toggle('active',i===idx));drawer.classList.add('open');}
+function closeDrawer(){drawer.classList.remove('open');}
+drawer.addEventListener('click',e=>{if(e.target===drawer)closeDrawer();});
+function currentIndex(){let idx=0,min=Infinity;[...feed.children].forEach((c,i)=>{const d=Math.abs(c.getBoundingClientRect().top);if(d<min){min=d;idx=i;}});return idx;}
+
+/* cover */
+const cover=document.getElementById('cover');
+document.getElementById('enterBtn').addEventListener('click',()=>{
+  cover.classList.add('hidden');
+  const first=feed.children[0];if(first)mountVideo(first);
+  setTimeout(()=>{cover.style.display='none';},700);
+});
+</script>
+</body>
+</html>
